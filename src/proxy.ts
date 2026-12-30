@@ -1,0 +1,40 @@
+import { createServerClient } from "@supabase/ssr"
+import { NextResponse, type NextRequest } from "next/server"
+
+export async function proxy(request: NextRequest) {
+  let response = NextResponse.next({ request })
+
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    {
+      cookies: {
+        getAll: () => request.cookies.getAll(),
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
+          response = NextResponse.next({ request })
+          cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options))
+        },
+      },
+    }
+  )
+
+  // getClaims() verifies the JWT and refreshes the session; never trust getSession() on the server.
+  const { data } = await supabase.auth.getClaims()
+  const signedIn = !!data?.claims
+  const path = request.nextUrl.pathname
+
+  const redirectTo = (to: string) => {
+    const res = NextResponse.redirect(new URL(to, request.url))
+    response.cookies.getAll().forEach((c) => res.cookies.set(c))
+    return res
+  }
+
+  if (!signedIn && path.startsWith("/dashboard")) return redirectTo("/login")
+  if (signedIn && (path === "/login" || path === "/signup")) return redirectTo("/dashboard")
+  return response
+}
+
+export const config = {
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+}
