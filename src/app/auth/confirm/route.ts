@@ -1,13 +1,24 @@
+import type { EmailOtpType } from "@supabase/supabase-js"
 import { NextResponse, type NextRequest } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 
-// Email confirmation link lands here with a PKCE code.
+// Email links (sign-up confirmation, password reset) land here.
+// Handles the default PKCE `code` links and `token_hash` links from customised email templates.
 export async function GET(request: NextRequest) {
-  const code = request.nextUrl.searchParams.get("code")
-  if (code) {
-    const supabase = await createClient()
-    const { error } = await supabase.auth.exchangeCodeForSession(code)
-    if (!error) return NextResponse.redirect(new URL("/dashboard", request.url))
-  }
-  return NextResponse.redirect(new URL("/login", request.url))
+  const params = request.nextUrl.searchParams
+  const next = params.get("next") ?? "/dashboard"
+  // Only same-site relative paths, so the link can't be used as an open redirect.
+  const safeNext = /^\/(?![/\\])/.test(next) ? next : "/dashboard"
+  const code = params.get("code")
+  const tokenHash = params.get("token_hash")
+  const type = params.get("type") as EmailOtpType | null
+
+  const supabase = await createClient()
+  const { error } = code
+    ? await supabase.auth.exchangeCodeForSession(code)
+    : tokenHash && type
+      ? await supabase.auth.verifyOtp({ type, token_hash: tokenHash })
+      : { error: new Error("Missing code") }
+
+  return NextResponse.redirect(new URL(error ? "/login?error=link" : safeNext, request.url))
 }

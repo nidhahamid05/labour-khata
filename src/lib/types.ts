@@ -1,11 +1,6 @@
-export type Worker = {
-  id: string
-  owner_id: string
-  name: string
-  phone: string | null
-  daily_wage: number
-  created_at: string
-}
+import type { Tables } from "@/types/database"
+
+export type Worker = Pick<Tables<"workers">, "id" | "full_name" | "phone" | "wage_rate" | "is_active">
 
 export type FormState =
   | { ok?: boolean; error?: string; message?: string; fieldErrors?: Record<string, string[] | undefined> }

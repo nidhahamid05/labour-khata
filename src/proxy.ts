@@ -30,7 +30,9 @@ export async function proxy(request: NextRequest) {
     return res
   }
 
-  if (!signedIn && path.startsWith("/dashboard")) return redirectTo("/login")
+  // UX only: pages and RLS re-check the user; this just avoids rendering protected pages for guests.
+  const isProtected = ["/dashboard", "/onboarding", "/reset-password"].some((p) => path === p || path.startsWith(`${p}/`))
+  if (!signedIn && isProtected) return redirectTo("/login")
   if (signedIn && (path === "/login" || path === "/signup")) return redirectTo("/dashboard")
   return response
 }
